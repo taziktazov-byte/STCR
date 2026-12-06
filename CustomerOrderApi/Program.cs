@@ -393,30 +393,31 @@ app.Run();
 /// <summary>Скрывает пароль в строке подключения перед выдачей в диагностику (ЛР № 9).</summary>
 static string? Sanitize(string? connectionString)
 {
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            return connectionString;
-        }
-
-        // Маскируем пароль без сложных регулярных выражений:
-        // ищем пары "Password=..." / "Pwd=..." до ближайшей точки с запятой.
-        var pairs = connectionString.Split(';');
-        for (var i = 0; i < pairs.Length; i++)
-        {
-            var pair = pairs[i];
-            var separator = pair.IndexOf('=');
-            if (separator <= 0)
-            {
-                continue;
-            }
-
-            var key = pair[..separator].Trim();
-            if (key.Equals("Password", StringComparison.OrdinalIgnoreCase)
-                || key.Equals("Pwd", StringComparison.OrdinalIgnoreCase))
-            {
-                pairs[i] = $"{key}=***";
-            }
-        }
-
-        return string.Join(';', pairs);
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        return connectionString;
     }
+
+    // Маскируем пароль без регулярных выражений: ищем пары
+    // "Password=..." / "Pwd=..." (до ближайшей точки с запятой).
+    var pairs = connectionString.Split(';');
+    for (var i = 0; i < pairs.Length; i++)
+    {
+        var pair = pairs[i];
+        var separator = pair.IndexOf('=');
+        if (separator <= 0)
+        {
+            continue;
+        }
+
+        var key = pair[..separator].Trim();
+        if (key.Equals("Password", StringComparison.OrdinalIgnoreCase)
+            || key.Equals("Pwd", StringComparison.OrdinalIgnoreCase))
+        {
+            pairs[i] = $"{key}=***";
+        }
+    }
+
+    return string.Join(';', pairs);
+}
+
