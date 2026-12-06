@@ -1,0 +1,42 @@
+# ===== .NET =====
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+
+# Публикация
+publish/
+*.publishsettings
+
+# ===== Rider / VS Code =====
+.idea/
+*.sln.iml
+.vscode/
+!.vscode/extensions.json
+
+# ===== Секреты и локальная конфигурация =====
+.env
+appsettings.Local.json
+*.pfx
+*.snk
+
+# ===== Логи, БД, временные файлы =====
+*.log
+logs/
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+
+# ===== ОС =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== Вспомогательные каталоги сборки/проверки =====
+.build/

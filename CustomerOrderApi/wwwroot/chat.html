@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CustomerOrderApi — Чат (SignalR)</title>
+    <!--
+        Клиент SignalR подключён локально (wwwroot/lib/signalr.min.js),
+        чтобы страница работала без доступа к CDN.
+        Версия @microsoft/signalr 8.0.7 (совместима с ASP.NET Core 8).
+    -->
+    <script src="/lib/signalr.min.js"></script>
+    <style>
+        :root {
+            --bg: #f4f7fb;
+            --panel: #ffffff;
+            --accent: #1f6feb;
+            --accent-dark: #14509c;
+            --border: #d7deea;
+            --muted: #6b7a90;
+            --system: #7a869a;
+            --private: #7b3fa0;
+            --history: #2f5d8a;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: var(--bg);
+            color: #1d2733;
+        }
+
+        .app {
+            max-width: 1100px;
+            margin: 24px auto;
+            padding: 0 16px;
+            display: grid;
+            gap: 16px;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        h1 { font-size: 22px; margin: 0; }
+        h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 1px 2px rgba(15, 30, 60, .04);
+        }
+
+        .grid { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+        @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+        label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+
+        input, select, button, textarea { font: inherit; }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        textarea { resize: vertical; min-height: 64px; }
+
+        button {
+            cursor: pointer;
+            border: 0;
+            border-radius: 8px;
+            padding: 9px 14px;
+            background: var(--accent);
+            color: #fff;
+            transition: background .15s ease;
+        }
+
+        button:hover { background: var(--accent-dark); }
+        button.secondary { background: #eef2f8; color: #27364a; }
+        button.secondary:hover { background: #e2e8f2; }
+        button.danger { background: #c0392b; }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+
+        .row { display: flex; gap: 8px; }
+        .row > * { flex: 1; }
+        .row > button { flex: 0 0 auto; }
+
+        .hidden { display: none !important; }
+
+        #messagesList {
+            list-style: none;
+            margin: 0;
+            padding: 8px;
+            height: 460px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #fbfcfe;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        #messagesList li {
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #edf1f7;
+            font-size: 14px;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+
+        li.system { color: var(--system); font-style: italic; background: #f7f9fc; }
+        li.private { color: var(--private); font-weight: 600; background: #faf5ff; border-color: #efe1fb; }
+        li.history { color: var(--history); background: #f5f9ff; font-size: 13px; }
+        li.error { color: #a33; background: #fff5f5; border-color: #f3d6d6; }
+
+        .msg-time { color: var(--muted); font-size: 12px; margin-right: 6px; }
+        .msg-user { font-weight: 700; margin-right: 4px; }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #eef2f8;
+            color: #33465f;
+        }
+
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #c1cbd8; }
+        .dot.online { background: #2ecc71; }
+        .dot.offline { background: #e74c3c; }
+
+        .online-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .online-list span { background: #eef6ff; color: #1f4c85; border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+
+        .hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+        .mode-info { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <header>
+        <div>
+            <h1>Чат CustomerOrderApi</h1>
+            <div class="hint">Лабораторная работа № 8 (SignalR) и № 9 (защита от XSS)</div>
+        </div>
+        <div class="badge"><span id="statusDot" class="dot"></span><span id="statusText">Не подключён</span></div>
+    </header>
+
+    <!-- ================= Экран входа ================= -->
+    <section id="loginBlock" class="card">
+        <h2>Вход</h2>
+        <div class="grid" style="grid-template-columns: 1fr 1fr;">
+            <div>
+                <label for="loginInput">Email</label>
+                <input id="loginInput" type="email" autocomplete="username" placeholder="admin@example.com" />
+            </div>
+            <div>
+                <label for="passwordInput">Пароль</label>
+                <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Admin123!" />
+            </div>
+        </div>
+        <div class="row" style="margin-top: 14px;">
+            <button id="btnLogin">Войти</button>
+            <button id="btnRegisterUser" class="secondary">Зарегистрировать новый аккаунт</button>
+        </div>
+        <div class="hint">
+            Встроенный администратор: <b>admin@example.com / Admin123!</b><br />
+            Новый пользователь создаётся с паролем из поля выше (минимум 6 символов, заглавная, строчная и цифра).
+        </div>
+        <div id="loginError" class="hint" style="color:#b42318;"></div>
+    </section>
+
+    <!-- ================= Экран чата ================= -->
+    <section id="chatBlock" class="hidden">
+        <div class="grid">
+            <aside class="card">
+                <h2>Режим отправки</h2>
+                <label for="modeSelect">Куда отправлять</label>
+                <select id="modeSelect">
+                    <option value="all">Общий чат</option>
+                    <option value="admin">Чат с администратором</option>
+                    <option value="group">Комната (группа)</option>
+                    <option value="private">Приватное сообщение пользователю</option>
+                </select>
+
+                <div id="groupControls" class="hidden">
+                    <label for="groupSelect">Комната</label>
+                    <select id="groupSelect">
+                        <option value="General">General</option>
+                        <option value="Support">Support</option>
+                        <option value="Sales">Sales</option>
+                    </select>
+                    <div class="row" style="margin-top: 8px;">
+                        <button id="btnJoinGroup" class="secondary">Присоединиться</button>
+                        <button id="btnLeaveGroup" class="secondary">Покинуть</button>
+                    </div>
+                </div>
+
+                <div id="privateControls" class="hidden">
+                    <label for="privateUser">Имя получателя</label>
+                    <input id="privateUser" placeholder="user@example.com" />
+                </div>
+
+                <h2 style="margin-top: 18px;">Онлайн</h2>
+                <div id="onlineList" class="online-list"><span>—</span></div>
+                <button id="btnRefreshOnline" class="secondary" style="margin-top: 10px; width: 100%;">Обновить список</button>
+
+                <div class="mode-info" id="modeInfo"></div>
+            </aside>
+
+            <div class="card">
+                <div class="row" style="align-items: center; justify-content: space-between;">
+                    <h2 style="margin: 0;">Сообщения</h2>
+                    <div class="row" style="flex: 0 0 auto;">
+                        <button id="btnClear" class="secondary">Очистить</button>
+                        <button id="btnLogout" class="danger">Выйти</button>
+                    </div>
+                </div>
+
+                <ul id="messagesList" style="margin-top: 10px;"></ul>
+
+                <label for="messageInput">Сообщение</label>
+                <textarea id="messageInput" placeholder="Введите сообщение и нажмите Enter (Shift+Enter — новая строка)"></textarea>
+                <div class="row" style="margin-top: 10px;">
+                    <button id="btnSend">Отправить</button>
+                </div>
+                <div class="hint">
+                    Все входящие сообщения выводятся через <code>textContent</code> и дополнительно экранируются —
+                    HTML/JavaScript из сообщений не исполняется (защита от XSS, ЛР № 9).
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+    // ======================================================================
+    // Конфигурация и состояние
+    // ======================================================================
+    const TOKEN_KEY = "customerOrderApi.jwt";
+    const API_BASE = "";
+
+    let connection = null;         // объект HubConnection
+    let currentUser = "";          // отображаемое имя
+    let currentRoles = [];         // роли текущего пользователя
+    let currentGroup = null;       // подключённая комната
+
+    // ======================================================================
+    // DOM
+    // ======================================================================
+    const el = (id) => document.getElementById(id);
+    const loginBlock = el("loginBlock");
+    const chatBlock = el("chatBlock");
+    const loginInput = el("loginInput");
+    const passwordInput = el("passwordInput");
+    const loginError = el("loginError");
+    const messagesList = el("messagesList");
+    const messageInput = el("messageInput");
+    const modeSelect = el("modeSelect");
+    const groupControls = el("groupControls");
+    const privateControls = el("privateControls");
+    const groupSelect = el("groupSelect");
+    const privateUser = el("privateUser");
+    const onlineList = el("onlineList");
+    const modeInfo = el("modeInfo");
+    const statusDot = el("statusDot");
+    const statusText = el("statusText");
+
+    // ======================================================================
+    // Вспомогательные функции
+    // ======================================================================
+    // Функция экранирования оставлена для случаев, когда текст нужно вставить
+    // через innerHTML (например, при доработке UI). Для вывода сообщений
+    // используется textContent — он безопаснее и не требует ручного экранирования.
+    const escapeHtml = (unsafe) => String(unsafe ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+
+    const formatTime = (value) => {
+        if (!value) return "";
+        const date = new Date(value);
+        return isNaN(date.getTime()) ? "" : date.toLocaleTimeString();
+    };
+
+    function setStatus(text, mode) {
+        statusText.textContent = text;
+        statusDot.className = "dot " + (mode || "");
+    }
+
+    function addMessage(kind, text, time) {
+        const li = document.createElement("li");
+        li.className = kind;
+
+        if (time) {
+            const timeSpan = document.createElement("span");
+            timeSpan.className = "msg-time";
+            timeSpan.textContent = `[${formatTime(time)}]`;
+            li.appendChild(timeSpan);
+        }
+
+        // textContent — безопасный способ вставки: HTML из сообщения не исполняется.
+        li.appendChild(document.createTextNode(text));
+        messagesList.appendChild(li);
+        messagesList.scrollTop = messagesList.scrollHeight;
+    }
+
+    const getToken = () => localStorage.getItem(TOKEN_KEY) ?? "";
+
+    function updateModeUi() {
+        const mode = modeSelect.value;
+        groupControls.classList.toggle("hidden", mode !== "group");
+        privateControls.classList.toggle("hidden", mode !== "private");
+
+        const descriptions = {
+            all: "Сообщение получат все подключённые пользователи и оно сохранится в истории.",
+            admin: "Сообщение увидит только администратор (admin@example.com), копия останется в этом окне.",
+            group: currentGroup
+                ? `Вы в комнате «${currentGroup}». Сообщения видят только участники этой комнаты.`
+                : "Сначала нажмите «Присоединиться», затем отправляйте сообщения.",
+            private: "Личное сообщение получит только указанный пользователь (если он в сети)."
+        };
+        modeInfo.textContent = descriptions[mode] ?? "";
+    }
+
+    // ======================================================================
+    // REST: регистрация и вход
+    // ======================================================================
+    async function apiLogin(email, password) {
+        const response = await fetch(`${API_BASE}/api/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+        });
+
+        if (!response.ok) {
+            throw new Error(response.status === 401
+                ? "Неверный email или пароль"
+                : `Ошибка входа (HTTP ${response.status})`);
+        }
+
+        return await response.json();
+    }
+
+    el("btnLogin").addEventListener("click", async () => {
+        loginError.textContent = "";
+        const email = loginInput.value.trim();
+        const password = passwordInput.value;
+        if (!email || !password) {
+            loginError.textContent = "Введите email и пароль";
+            return;
+        }
+
+        try {
+            const data = await apiLogin(email, password);
+            localStorage.setItem(TOKEN_KEY, data.token);
+            currentUser = data.email;
+            currentRoles = data.roles ?? [];
+            await connectChat();
+        } catch (err) {
+            loginError.textContent = err.message;
+        }
+    });
+
+    el("btnRegisterUser").addEventListener("click", async () => {
+        loginError.textContent = "";
+        const email = loginInput.value.trim();
+        const password = passwordInput.value;
+        if (!email || !password) {
+            loginError.textContent = "Заполните email и пароль, затем нажмите регистрацию";
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/api/auth/register`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password })
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                const errors = payload.errors ? `: ${payload.errors.join("; ")}` : "";
+                throw new Error((payload.message || `Регистрация не удалась (HTTP ${response.status})`) + errors);
+            }
+
+            loginError.style.color = "#1a7f37";
+            loginError.textContent = "Аккаунт создан, выполняется вход...";
+            const data = await apiLogin(email, password);
+            localStorage.setItem(TOKEN_KEY, data.token);
+            currentUser = data.email;
+            currentRoles = data.roles ?? [];
+            await connectChat();
+        } catch (err) {
+            loginError.style.color = "#b42318";
+            loginError.textContent = err.message;
+        }
+    });
+
+    // ======================================================================
+    // Подключение SignalR
+    // ======================================================================
+    function registerHubHandlers() {
+        connection.on("Registered", (username) => {
+            addMessage("system", `Вы вошли как ${username}`);
+        });
+
+        connection.on("ReceiveMessage", (user, message, time) => {
+            const li = document.createElement("li");
+            if (time) {
+                const span = document.createElement("span");
+                span.className = "msg-time";
+                span.textContent = `[${formatTime(time)}]`;
+                li.appendChild(span);
+            }
+            const author = document.createElement("span");
+            author.className = "msg-user";
+            author.textContent = user + ":";
+            li.appendChild(author);
+            li.appendChild(document.createTextNode(message));
+            messagesList.appendChild(li);
+            messagesList.scrollTop = messagesList.scrollHeight;
+        });
+
+        connection.on("ReceivePrivateMessage", (user, message, time) => {
+            addMessage("private", `[Приват] ${user}: ${message}`, time);
+        });
+
+        connection.on("PrivateMessageSent", (to, message, time) => {
+            addMessage("private", `[Приват → ${to}] ${message}`, time);
+        });
+
+        connection.on("ReceiveSystemMessage", (message) => {
+            addMessage("system", `[Система] ${message}`);
+        });
+
+        connection.on("LoadHistory", (messages) => {
+            (messages || []).forEach((msg) => {
+                const username = msg.fromUsername ?? msg.FromUsername ?? "Неизвестный";
+                const text = msg.text ?? msg.Text ?? "";
+                const time = msg.sentAt ?? msg.SentAt;
+                addMessage("history", `[История] ${username}: ${text}`, time);
+            });
+        });
+
+        connection.onreconnecting((error) => {
+            setStatus("Переподключение...", "");
+            addMessage("error", `Соединение потеряно: ${error?.message ?? ""}. Пытаемся восстановить...`);
+        });
+
+        connection.onreconnected(async (connectionId) => {
+            setStatus("В сети", "online");
+            addMessage("system", `Соединение восстановлено (id: ${connectionId})`);
+            await connection.invoke("Register", currentUser);
+        });
+
+        connection.onclose(() => {
+            setStatus("Отключён", "offline");
+        });
+    }
+
+    async function connectChat() {
+        if (connection) {
+            await connection.stop();
+            connection = null;
+        }
+
+        connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub", { accessTokenFactory: () => getToken() })
+            .withAutomaticReconnect([0, 2000, 5000, 10000, 20000])
+            .configureLogging(signalR.LogLevel.Information)
+            .build();
+
+        registerHubHandlers();
+
+        try {
+            await connection.start();
+            await connection.invoke("Register", currentUser);
+            setStatus("В сети", "online");
+            loginBlock.classList.add("hidden");
+            chatBlock.classList.remove("hidden");
+            addMessage("system", `Подключено к /chatHub как ${currentUser}` +
+                (currentRoles.length ? ` (роли: ${currentRoles.join(", ")})` : ""));
+            await refreshOnline();
+        } catch (err) {
+            setStatus("Ошибка подключения", "offline");
+            loginError.style.color = "#b42318";
+            loginError.textContent = "Не удалось подключиться к хабу: " + err.message;
+            console.error(err);
+        }
+    }
+
+    async function refreshOnline() {
+        if (!connection) return;
+        try {
+            const users = await connection.invoke("GetOnlineUsers");
+            const entries = Object.entries(users || {});
+            onlineList.innerHTML = "";
+            if (entries.length === 0) {
+                onlineList.innerHTML = "<span>—</span>";
+                return;
+            }
+            entries.forEach(([name, count]) => {
+                const span = document.createElement("span");
+                span.textContent = count > 1 ? `${name} (${count})` : name;
+                onlineList.appendChild(span);
+            });
+        } catch (err) {
+            console.warn("Не удалось получить список онлайн:", err);
+        }
+    }
+
+    // ======================================================================
+    // Отправка сообщений
+    // ======================================================================
+    async function sendMessage() {
+        const message = messageInput.value.trim();
+        if (!message) return;
+
+        if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
+            addMessage("error", "Нет подключения к чату — сообщение не отправлено");
+            return;
+        }
+
+        try {
+            switch (modeSelect.value) {
+                case "all":
+                    await connection.invoke("SendMessageToAll", message);
+                    break;
+                case "admin":
+                    await connection.invoke("SendMessageToAdmin", message);
+                    break;
+                case "group":
+                    if (!currentGroup) {
+                        addMessage("error", "Сначала присоединитесь к комнате");
+                        return;
+                    }
+                    await connection.invoke("SendMessageToGroup", currentGroup, message);
+                    break;
+                case "private": {
+                    const target = privateUser.value.trim();
+                    if (!target) {
+                        addMessage("error", "Укажите имя получателя");
+                        return;
+                    }
+                    await connection.invoke("SendPrivateMessage", target, message);
+                    break;
+                }
+            }
+            messageInput.value = "";
+        } catch (err) {
+            addMessage("error", "Ошибка отправки: " + err.message);
+        }
+    }
+
+    el("btnSend").addEventListener("click", sendMessage);
+
+    messageInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            sendMessage();
+        }
+    });
+
+    el("btnJoinGroup").addEventListener("click", async () => {
+        if (!connection) return;
+        const group = groupSelect.value;
+        await connection.invoke("JoinGroup", group);
+        currentGroup = group;
+        updateModeUi();
+    });
+
+    el("btnLeaveGroup").addEventListener("click", async () => {
+        if (!connection) return;
+        const group = currentGroup ?? groupSelect.value;
+        await connection.invoke("LeaveGroup", group);
+        if (currentGroup === group) currentGroup = null;
+        updateModeUi();
+    });
+
+    modeSelect.addEventListener("change", updateModeUi);
+    groupSelect.addEventListener("change", () => {
+        if (currentGroup) {
+            addMessage("system", "Для смены комнаты сначала покиньте текущую комнату");
+            groupSelect.value = currentGroup;
+        }
+    });
+
+    el("btnRefreshOnline").addEventListener("click", refreshOnline);
+    el("btnClear").addEventListener("click", () => messagesList.innerHTML = "");
+
+    el("btnLogout").addEventListener("click", async () => {
+        if (connection) {
+            await connection.stop();
+            connection = null;
+        }
+        localStorage.removeItem(TOKEN_KEY);
+        currentUser = "";
+        currentRoles = [];
+        currentGroup = null;
+        chatBlock.classList.add("hidden");
+        loginBlock.classList.remove("hidden");
+        messagesList.innerHTML = "";
+        loginError.textContent = "";
+        setStatus("Не подключён", "");
+    });
+
+    // ======================================================================
+    // Автовход при наличии сохранённого токена
+    // ======================================================================
+    (async function init() {
+        updateModeUi();
+        const token = getToken();
+        if (!token) return;
+
+        try {
+            const response = await fetch(`${API_BASE}/api/secure/profile`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!response.ok) {
+                localStorage.removeItem(TOKEN_KEY);
+                return;
+            }
+            const profile = await response.json();
+            currentUser = profile.email ?? profile.userName ?? "user";
+            currentRoles = profile.roles ?? [];
+            await connectChat();
+        } catch (err) {
+            console.warn("Автовход не удался:", err);
+        }
+    })();
+</script>
+</body>
+</html>

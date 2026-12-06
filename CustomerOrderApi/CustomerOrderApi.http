@@ -1,0 +1,79 @@
+@host = http://localhost:5020
+@token = ВСТАВЬТЕ_ТОКЕН_ИЗ_ЗАПРОСА_LOGIN
+
+### ЛР № 3 — проверка состояния сервера
+GET {{host}}/status
+
+### ЛР № 3 — список клиентов (сортировка)
+GET {{host}}/api/customers?sortBy=name&desc=true
+
+### ЛР № 3 — клиент по Id
+GET {{host}}/api/customers/1
+
+### ЛР № 3 — создание клиента
+POST {{host}}/api/customers
+Content-Type: application/json
+
+{
+  "name": "Сергей Новиков",
+  "email": "sergey@example.com",
+  "phone": "+375293333333"
+}
+
+### ЛР № 3 — заказы клиента
+GET {{host}}/api/orders/customer/1
+
+### ЛР № 4 — создание заказа
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": 1,
+  "product": "Принтер",
+  "amount": 250.75
+}
+
+### ЛР № 5 — регистрация
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "User123!"
+}
+
+### ЛР № 5 — вход администратора (получаем JWT)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "Admin123!"
+}
+
+### ЛР № 5 — профиль (нужен токен)
+GET {{host}}/api/secure/profile
+Authorization: Bearer {{token}}
+
+### ЛР № 5 — только для администратора
+GET {{host}}/api/secure/adminonly
+Authorization: Bearer {{token}}
+
+### ЛР № 6 — курсы валют из внешнего API
+GET {{host}}/api/currency/USD
+
+### ЛР № 7 — курсы из кэша фонового сервиса
+GET {{host}}/api/cachedcurrency
+
+### ЛР № 8 — история общего чата (нужен токен)
+GET {{host}}/api/chat/history
+Authorization: Bearer {{token}}
+
+### ЛР № 9 — безопасный поиск по имени
+GET {{host}}/api/customers/search?name=Иван
+
+### ЛР № 9 — демонстрация глобальной обработки ошибок
+GET {{host}}/api/diagnostics/throw
+
+### ЛР № 9 — сведения о маршрутах
+GET {{host}}/api/diagnostics/info

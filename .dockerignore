@@ -1,0 +1,23 @@
+# =============================================================================
+#  Лабораторная работа № 10. Файлы, которые не копируются в контекст сборки.
+# =============================================================================
+**/.dockerignore
+**/.env
+**/.git
+**/.gitignore
+**/.vs
+**/.vscode
+**/.idea
+**/bin
+**/obj
+**/artifacts
+**/publish
+**/docker-compose*.yml
+**/Dockerfile*
+**/*.db
+**/*.sql
+**/*.user
+**/node_modules
+**/CustomerOrderApi.Tests
+**/HelloApp
+**/ProductApi
