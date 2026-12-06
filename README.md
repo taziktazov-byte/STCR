@@ -52,6 +52,7 @@ dotnet run --project CustomerOrderApi      # http://localhost:5020/swagger
 
 * [Лабораторная 1](docs/lab-01.md) · [2](docs/lab-02.md) · [3](docs/lab-03.md) · [4](docs/lab-04.md) · [5](docs/lab-05.md)
 * [6](docs/lab-06.md) · [7](docs/lab-07.md) · [8](docs/lab-08.md) · [9](docs/lab-09.md) · [10](docs/lab-10.md)
+* **[Пошаговый сценарий выполнения ЛР 2–10](docs/walkthrough.md)** — что делать по порядку, с кодом и проверкой
 
 ## База данных
 
