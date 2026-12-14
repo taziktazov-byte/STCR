@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Панель быстрой сдачи ЛР №2–10 — CustomerOrderApi</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: #2b2f36;
+    color: #222;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .wrap {
+    margin: 24px auto 0;
+    width: min(1100px, 96vw);
+    background: #f4f5f7;
+    border-radius: 6px 6px 0 0;
+    overflow: hidden;
+    flex: 1;
+  }
+
+  /* ---------- header ---------- */
+  .header {
+    background: linear-gradient(90deg, #1d3f63, #2b5d8f);
+    color: #fff;
+    padding: 14px 18px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .header h1 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
+  .header .sub { font-size: 12px; opacity: .75; }
+  .header .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .badge-jwt {
+    background: #3fb950; color: #fff; border: none; border-radius: 4px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer; font-weight: 600;
+  }
+  .badge-jwt.off { background: #8b949e; }
+  .btn-head {
+    background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.35);
+    border-radius: 4px; padding: 7px 12px; font-size: 13px; cursor: pointer;
+  }
+  .btn-head:hover { background: rgba(255,255,255,.22); }
+
+  /* ---------- tabs ---------- */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 4px; }
+  .tab {
+    background: #e3e6eb; color: #444; border: 1px solid #cfd4db; border-radius: 4px;
+    padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  .tab:hover { background: #d7dce3; }
+  .tab.active { background: #3b7dd8; color: #fff; border-color: #3b7dd8; }
+
+  /* ---------- layout ---------- */
+  .layout { display: grid; grid-template-columns: 1fr 380px; gap: 14px; padding: 12px 14px 18px; }
+  .panel-body.collapsed { display: none; }
+  .ops { display: flex; flex-direction: column; gap: 10px; }
+  .empty { color: #666; font-size: 14px; padding: 24px; background: #fff; border: 1px dashed #bbb; border-radius: 6px; }
+
+  /* ---------- endpoint card ---------- */
+  .op {
+    background: #fff; border: 1px solid #e1e4e8; border-radius: 4px;
+    padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 10px;
+  }
+  .op-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .method {
+    color: #fff; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 3px;
+    min-width: 52px; text-align: center; letter-spacing: .3px;
+  }
+  .m-GET { background: #61affe; }
+  .m-POST { background: #49cc90; }
+  .m-PUT { background: #fca130; }
+  .m-DELETE { background: #f93e3e; }
+  .path { font-family: Consolas, "Courier New", monospace; font-size: 13px; font-weight: 600; color: #222; }
+  .op-title { font-size: 12.5px; font-weight: 600; color: #333; margin-top: 2px; }
+  .op-desc { font-size: 12px; color: #555; margin-top: 2px; }
+  .op-exp { font-size: 11px; color: #888; margin-top: 4px; }
+  .op-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; justify-content: center; min-width: 120px; }
+  .btn-send {
+    background: #2fb344; color: #fff; border: none; border-radius: 4px;
+    padding: 10px 12px; font-size: 14px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,.15);
+  }
+  .btn-send:hover { background: #26a038; }
+  .btn-send:disabled { background: #9ccfa6; cursor: wait; }
+  .btn-swag {
+    background: #fff; color: #333; border: 1px solid #cfd4db; border-radius: 4px;
+    padding: 5px 8px; font-size: 12px; cursor: pointer;
+  }
+  .btn-swag:hover { background: #f1f3f6; }
+
+  /* ---------- response panel ---------- */
+  .side { position: sticky; top: 12px; align-self: start; }
+  .resp {
+    background: #1f2430; color: #d6deeb; border-radius: 4px; overflow: hidden;
+    font-family: Consolas, "Courier New", monospace; font-size: 12px;
+  }
+  .resp-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 10px; background: #2a3140; color: #9fb3c8; font-weight: 700;
+  }
+  .status { background: #3fb950; color: #fff; padding: 2px 6px; border-radius: 3px; font-size: 11px; }
+  .status.err { background: #f85149; }
+  .status.none { background: #6e7681; }
+  .resp pre { margin: 0; padding: 10px; white-space: pre-wrap; word-break: break-word; min-height: 160px; max-height: 520px; overflow: auto; line-height: 1.5; }
+
+  /* ---------- footer (definition) ---------- */
+  .footer {
+    background: #1b1e24; color: #ddd; padding: 12px 18px; display: flex;
+    justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .logo { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .logo i {
+    display: inline-block; width: 22px; height: 22px; border-radius: 50%;
+    background: #85ea2d; color: #1b1e24; text-align: center; line-height: 22px; font-style: normal; font-size: 13px;
+  }
+  .def { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .def select {
+    background: #fff; color: #222; border: 1px solid #aaa; border-radius: 4px; padding: 6px 8px; min-width: 240px;
+  }
+  .oas { background: #49cc90; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { position: static; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1 id="title">Панель быстрой сдачи ЛР №2–10 — CustomerOrderApi</h1>
+      <div class="sub">Выбирайте вкладку мужской лабы → «Отправить» сразу выполняет запрос. «В Swagger» подставляет тестовые данные в поля ниже</div>
+    </div>
+    <div class="actions">
+      <button class="badge-jwt off" id="jwtBadge" title="Нажмите, чтобы вставить JWT-токен">JWT не задан</button>
+      <button class="btn-head" id="copyBearer">Копировать Bearer</button>
+      <button class="btn-head" id="collapseBtn">Свернуть</button>
+    </div>
+  </div>
+
+  <div class="panel-body" id="panelBody">
+    <div class="tabs" id="tabs"></div>
+
+    <div class="layout">
+      <div class="ops" id="ops"></div>
+
+      <aside class="side">
+        <div class="resp">
+          <div class="resp-head">
+            <span id="respLabel">Ответ</span>
+            <span class="status none" id="respStatus">—</span>
+          </div>
+          <pre id="respBody">Нажмите «Отправить», чтобы увидеть ответ сервера.</pre>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="logo"><i>S</i> Swagger <span style="font-size:11px;opacity:.6;font-weight:400">Supported by SMARTBEAR</span></div>
+    <div class="def">
+      <span>Select a definition</span>
+      <select id="definition"><option>CustomerOrderApi v1</option></select>
+      <span class="oas">OAS 3.0</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- конфигурация лабораторных и эндпоинтов ----------
+// Каждая вкладка = лабораторная работа. Эндпоинты описываются данными,
+// поэтому новые ЛР добавляются без правки логики.
+const LABS = [
+  {
+    id: 'lr2', name: 'ЛР №2 (ProductApi)',
+    endpoints: [
+      { method: 'GET', path: '/about', title: 'Пользовательский маршрут /about (ЛР №2)',
+        desc: 'Проверяет маршрут /about и прохождение запроса через middleware-логирование.',
+        expect: 'Ожидается: 200 OK — Product API — лабораторная работа №2.' },
+      { method: 'GET', path: '/api/Products?page=1&pageSize=2', title: 'Получить товары с пагинацией',
+        desc: 'Загружает список товаров с параметрами page=1 и pageSize=2 (Skip/Take).',
+        expect: 'Ожидается: 200 OK + первые 2 товара (Laptop, Mouse).' },
+      { method: 'GET', path: '/api/Products/1', title: 'Получить товар по ID',
+        desc: 'Ищет товар с id=1 и возвращает объект Product в формате JSON.',
+        expect: 'Ожидается: 200 OK — Laptop (Electronics).' },
+      { method: 'GET', path: '/api/Products/category/Electronics', title: 'Фильтр товаров по категории',
+        desc: 'Фильтрует товары по категории Electronics без учёта регистра.',
+        expect: 'Ожидается: 200 OK + товары категории Electronics.' },
+      { method: 'POST', path: '/api/Products', title: 'Создать новый товар (с валидацией)',
+        desc: 'Создаёт товар и возвращает 201 Created (при неверных данных — 400 Bad Request).',
+        expect: 'Ожидается: 201 Created + созданный товар.',
+        body: { name: 'Test Product', price: 999.99, category: 'Electronics' } },
+      { method: 'PUT', path: '/api/Products/1', title: 'Обновить товар с ID=1',
+        desc: 'Обновляет название, цену и категорию товара с проверкой валидации.',
+        expect: 'Ожидается: 204 No Content.',
+        body: { name: 'Updated Laptop', price: 1199.5, category: 'Electronics' } },
+      { method: 'DELETE', path: '/api/Products/999', title: 'Удалить товар по ID (проверка 404 для 999)',
+        desc: 'Удаляет товар из списка (для id=999 возвращает 404, для существующего — 204 No Content).',
+        expect: 'Ожидается: 404 Not Found (или 204 для существующего ID).' }
+    ]
+  },
+  { id: 'lr3', name: 'ЛР №3 (Middleware)', endpoints: [] },
+  { id: 'lr4', name: 'ЛР №4 (EF Core CRUD)', endpoints: [] },
+  { id: 'lr5', name: 'ЛР №5 (Identity + JWT)', endpoints: [] },
+  { id: 'lr67', name: 'ЛР №6–7 (Валюты + Фон)', endpoints: [] },
+  { id: 'lr8', name: 'ЛР №8 (SignalR Чат)', endpoints: [],
+    ui: { title: 'UI /chat.html', href: '/chat.html',
+          text: 'Открыта страница SignalR-чата (/chat.html) в новой вкладке.\nОткройте 2 окна (обычное и инкогнито) для проверки:\n1. Общий чат\n2. Чат с админом\n3. Комнаты (General / Support / Sales)\n4. Приватные сообщения' } },
+  { id: 'lr9', name: 'ЛР №9 (Безопасность)', endpoints: [] },
+  { id: 'lr10', name: 'ЛР №10 (Docker)', endpoints: [] }
+];
+
+// ---------- состояние ----------
+const TOKEN_KEY = 'panel.jwt';
+const EMAIL_KEY = 'panel.email';
+let activeLab = 'lr2';
+let lastTestData = null;
+
+const $ = (sel) => document.querySelector(sel);
+const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
+
+// Декодирует payload JWT, чтобы показать email в бейдже (как на скриншоте)
+function emailFromToken(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload.email || payload.sub || payload.unique_name || payload.name || '';
+  } catch { return ''; }
+}
+
+function renderJwt() {
+  const token = getToken();
+  const badge = $('#jwtBadge');
+  if (token) {
+    const email = emailFromToken(token) || localStorage.getItem(EMAIL_KEY) || 'пользователь';
+    badge.textContent = 'JWT активен: ' + email;
+    badge.classList.remove('off');
+  } else {
+    badge.textContent = 'JWT не задан';
+    badge.classList.add('off');
+  }
+}
+
+// ---------- вкладки ----------
+function renderTabs() {
+  const tabs = $('#tabs');
+  tabs.innerHTML = '';
+  LABS.forEach((lab) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (lab.id === activeLab ? ' active' : '');
+    b.textContent = lab.name;
+    b.onclick = () => { activeLab = lab.id; renderTabs(); renderOps(); };
+    tabs.appendChild(b);
+  });
+}
+
+// ---------- карточки эндпоинтов ----------
+function renderOps() {
+  const lab = LABS.find((l) => l.id === activeLab);
+  const ops = $('#ops');
+  ops.innerHTML = '';
+
+  if (lab.ui) {
+    const card = document.createElement('div');
+    card.className = 'op';
+    card.innerHTML = `
+      <div><div class="op-head"><span class="path">${lab.ui.title}</span></div>
+      <div class="op-desc" style="white-space:pre-line">${escapeHtml(lab.ui.text)}</div></div>
+      <div class="op-actions"><button class="btn-send" data-open="${lab.ui.href}">▶ Открыть</button></div>`;
+    ops.appendChild(card);
+    ops.querySelector('[data-open]').onclick = () => window.open(lab.ui.href, '_blank');
+  }
+
+  if (!lab.endpoints.length && !lab.ui) {
+    ops.innerHTML = '<div class="empty">Для этой лабораторной эндпоинты ещё не добавлены.</div>';
+    return;
+  }
+
+  lab.endpoints.forEach((ep) => {
+    const card = document.createElement('div');
+    card.className = 'op';
+    card.innerHTML = `
+      <div>
+        <div class="op-head">
+          <span class="method m-${ep.method}">${ep.method}</span>
+          <span class="path">${escapeHtml(ep.path)}</span>
+        </div>
+        <div class="op-title">${escapeHtml(ep.title)}</div>
+        <div class="op-desc">${escapeHtml(ep.desc)}</div>
+        <div class="op-exp">${escapeHtml(ep.expect)}</div>
+      </div>
+      <div class="op-actions">
+        <button class="btn-send">▶ Отправить</button>
+        <button class="btn-swag">✓ В Swagger</button>
+      </div>`;
+    const [sendBtn, swagBtn] = card.querySelectorAll('button');
+    sendBtn.onclick = () => send(ep, sendBtn);
+    swagBtn.onclick = () => toSwagger(ep, swagBtn);
+    ops.appendChild(card);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- «Отправить»: реальный запрос к API ----------
+async function send(ep, btn) {
+  const headers = { Accept: 'application/json' };
+  const token = getToken();
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const init = { method: ep.method, headers };
+  if (ep.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(ep.body);
+  }
+
+  setResp(`${ep.method} ${ep.path}`, null, 'Выполняется запрос…');
+  btn.disabled = true;
+  try {
+    const res = await fetch(ep.path, init);
+    const text = await res.text();
+    let pretty = text;
+    try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* не JSON */ }
+    setResp(`${ep.method} ${ep.path}`, res.status, `${res.status} ${res.statusText}\n\n${pretty || '(пустое тело ответа)'}`);
+  } catch (err) {
+    setResp(`${ep.method} ${ep.path}`, 0, 'Ошибка сети: ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function setResp(label, status, text) {
+  $('#respLabel').textContent = label;
+  const st = $('#respStatus');
+  st.className = 'status' + (status === null ? ' none' : status >= 200 && status < 300 ? '' : ' err');
+  st.textContent = status === null ? '…' : status || 'ERR';
+  $('#respBody').textContent = text;
+}
+
+// ---------- «В Swagger»: передаёт тестовые данные в Swagger UI ----------
+function toSwagger(ep, btn) {
+  const payload = {
+    method: ep.method,
+    path: ep.path,
+    body: ep.body ?? null,
+    bearer: getToken() ? 'Bearer ' + getToken() : null
+  };
+  sessionStorage.setItem('swaggerPrefill', JSON.stringify(payload));
+  lastTestData = payload;
+  const text = JSON.stringify(payload, null, 2);
+  navigator.clipboard?.writeText(text).catch(() => {});
+  btn.textContent = '✓ Подставлено';
+  setTimeout(() => (btn.textContent = '✓ В Swagger'), 1500);
+  window.open('/swagger/index.html', '_blank');
+}
+
+// ---------- шапка: JWT, Bearer, свернуть ----------
+$('#jwtBadge').onclick = () => {
+  const v = prompt('Вставьте JWT-токен (без слова Bearer):', getToken());
+  if (v === null) return;
+  const t = v.trim().replace(/^Bearer\s+/i, '');
+  if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY);
+  renderJwt();
+};
+
+$('#copyBearer').onclick = async () => {
+  const token = getToken();
+  if (!token) return alert('JWT не задан. Нажмите на бейдж JWT, чтобы вставить токен.');
+  await navigator.clipboard.writeText('Bearer ' + token);
+  $('#copyBearer').textContent = 'Скопировано ✓';
+  setTimeout(() => ($('#copyBearer').textContent = 'Копировать Bearer'), 1500);
+};
+
+$('#collapseBtn').onclick = () => {
+  const body = $('#panelBody');
+  const hidden = body.classList.toggle('collapsed');
+  $('#collapseBtn').textContent = hidden ? 'Развернуть' : 'Свернуть';
+};
+
+renderJwt();
+renderTabs();
+renderOps();
+</script>
+</body>
+</html>
