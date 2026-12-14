@@ -28,6 +28,9 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
         options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     });
+builder.Services.AddCors(options => options.AddPolicy("LabPanel", policy =>
+    policy.WithOrigins("http://localhost:5020", "https://localhost:5021")
+        .AllowAnyMethod().AllowAnyHeader()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -76,6 +79,7 @@ app.Use(async (context, next) =>
 // ---------------------------------------------------------------------------
 // Swagger
 // ---------------------------------------------------------------------------
+app.UseCors("LabPanel");
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

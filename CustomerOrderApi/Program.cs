@@ -345,7 +345,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Customer Order API v1");
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "CustomerOrderApi v1");
+        options.SwaggerEndpoint("http://localhost:5010/swagger/v1/swagger.json", "ProductApi v1");
+        options.InjectStylesheet("/swagger-lab-panel.css");
+        options.InjectJavascript("/swagger-lab-panel.js");
         options.RoutePrefix = "swagger";
         options.DisplayRequestDuration();
     });
